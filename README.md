@@ -11,6 +11,8 @@ Figma's built-in model still runs the chat. It hands work to Fable through two t
 
 Identical requests reuse the running or recent job, so an agent that retries never pays twice.
 
+**New here?** Set it up with this README, then read the [usage guide](GUIDE.md) for prompting tips, examples, costs and troubleshooting.
+
 > **Provider:** this version calls Fable through **DigitalOcean Serverless Inference** (OpenAI-compatible `/v1/chat/completions`). You need a DigitalOcean model access key with access to a Fable model.
 
 ## Files
@@ -20,6 +22,7 @@ Identical requests reuse the running or recent job, so an agent that retries nev
 | `server.js` | Stateless Streamable-HTTP MCP server at `/mcp`, with `/health` for checks |
 | `images.js` | Validates images and downloads image URLs safely (https only, no internal addresses, 5 MB cap, 20 s limit) |
 | `.do/app.yaml` | DigitalOcean App Platform spec |
+| `GUIDE.md` | How to use it day to day: what to ask Fable, examples, images, costs, troubleshooting |
 | `skills/use-fable/SKILL.md` | A Figma custom skill that teaches Figma's agent to use Fable efficiently |
 | `test/smoke.mjs` | `npm test` runs the server against a fake inference API |
 
