@@ -11,6 +11,24 @@ Figma's built-in model still runs the chat. It hands work to Fable through two t
 
 Identical requests reuse the running or recent job, so an agent that retries never pays twice.
 
+## Output formats
+
+`ask_fable` takes an `output` setting so Fable writes in the same stack Figma's own tools use, and the agent can use the result as-is instead of rewriting it:
+
+| `output` | What Fable returns |
+|---|---|
+| `advice` (default) | Brief, spec, critique or copy, no code |
+| `plugin` | A Figma Plugin API script the agent runs as-is to create native, editable layers: auto layout, loaded fonts, library instances by key, bound variables |
+| `make` | Figma Make / web code: React + TypeScript + Tailwind, Motion or GSAP for animation |
+| `component` | A reusable React + TS component with Storybook stories |
+| `svg` | Clean SVG icons or illustrations |
+| `motion` | A timing table plus Motion / GSAP code |
+| `three` | Three.js scene or GLSL shader |
+| `video` | Remotion composition |
+| `tests` | Playwright visual tests at 1440, 768 and 375 px |
+
+Code formats return complete files with their paths and use only the components and tokens passed in `context`; anything missing is marked `// MISSING:`.
+
 **New here?** Set it up with this README, then read the [usage guide](GUIDE.md) for prompting tips, examples, costs and troubleshooting.
 
 > **Provider:** this version calls Fable through **DigitalOcean Serverless Inference** (OpenAI-compatible `/v1/chat/completions`). You need a DigitalOcean model access key with access to a Fable model.
@@ -19,6 +37,7 @@ Identical requests reuse the running or recent job, so an agent that retries nev
 
 | File | Purpose |
 |---|---|
+| `formats.js` | Output formats and the stack rules for each (see below) |
 | `server.js` | Stateless Streamable-HTTP MCP server at `/mcp`, with `/health` for checks |
 | `images.js` | Validates images and downloads image URLs safely (https only, no internal addresses, 5 MB cap, 20 s limit) |
 | `.do/app.yaml` | DigitalOcean App Platform spec |

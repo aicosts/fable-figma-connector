@@ -75,7 +75,7 @@ try {
     prompt: "Say hi", context: "frame: Button", system: "Be brief" } });
   assert.equal(result.isError, undefined);
   assert.equal(result.content[0].text, "hello from fable\n\n— answered by anthropic-claude-fable-5.2 via DigitalOcean");
-  assert.ok(logs.includes("ask_fable ok requested=anthropic-claude-fable-5.2"), "success log line");
+  assert.ok(logs.includes("ask_fable ok output=advice requested=anthropic-claude-fable-5.2"), "success log line");
   assert.equal(lastChat.model, "anthropic-claude-fable-5.2", "picks highest Fable version");
   assert.equal(lastChat.max_tokens, 32000);
   assert.equal(lastChat.messages[0].role, "system");
@@ -126,6 +126,21 @@ try {
   // Unauthenticated large body is refused without being parsed
   const big = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "x".repeat(5_000_000) });
   assert.equal(big.status, 401);
+
+  // Output formats: default advice has no stack block; plugin gets Plugin API rules
+  await client.callTool({ name: "ask_fable", arguments: { prompt: "Advice please" } });
+  assert.doesNotMatch(lastChat.messages[0].content, /Stack you work in/);
+  assert.match(lastChat.messages[0].content, /Format: advice/);
+  const plug = await client.callTool({ name: "ask_fable", arguments: { prompt: "Build a hero", output: "plugin" } });
+  assert.equal(plug.isError, undefined);
+  for (const re of [/Stack you work in/, /Format: plugin/, /figma\.loadFontAsync/, /importComponentByKeyAsync/, /Auto Layout/]) {
+    assert.match(lastChat.messages[0].content, re);
+  }
+  await client.callTool({ name: "ask_fable", arguments: { prompt: "Make a page", output: "make" } });
+  assert.match(lastChat.messages[0].content, /React 18 \+ TypeScript/);
+  assert.ok(logs.includes("output=make"), "format logged");
+  const badFormat = await client.callTool({ name: "ask_fable", arguments: { prompt: "x", output: "cobol" } });
+  assert.equal(badFormat.isError, true, "unknown format rejected");
 
   // x-api-key header also works
   const alt = new Client({ name: "smoke2", version: "1.0.0" });

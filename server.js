@@ -14,6 +14,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
 import { MAX_IMAGES, prepareImages } from "./images.js";
+import { OUTPUT_FORMATS, OUTPUT_NAMES, formatInstructions } from "./formats.js";
 
 const {
   MODEL_ACCESS_KEY,
@@ -42,8 +43,7 @@ const DEFAULT_SYSTEM = `You are Claude Fable 5.2, consulted as a tool by Figma's
 - Answer only what was asked. No preamble, no restating the task, no closing summary or offers.
 - Use the format the request asks for. If none is given, use short labeled sections or bullets the agent can act on directly.
 - Be specific and buildable: exact sizes (px), spacing, colors (hex), type (family, weight, size, line height), layer names, and order of steps.
-- Do not draw. Never output SVG, path data or coordinate art unless the request explicitly asks for it; describe shapes, poses and composition in words for the agent to build.
-- Code only when asked, and then only the code, without explanation.
+- Follow the output format given below exactly. In the advice format, don't draw: describe shapes, poses and composition in words for the agent to build.
 - If images are attached, ground your answer in what you see in them.
 - If something essential is missing, state your assumption in one line and continue.`;
 const SYSTEM_PROMPT = process.env.FABLE_SYSTEM_PROMPT === "off" ? "" : process.env.FABLE_SYSTEM_PROMPT || DEFAULT_SYSTEM;
@@ -98,10 +98,11 @@ function resolveModel() {
   return modelPromise;
 }
 
-async function askFable({ prompt, context, system, images }) {
+async function askFable({ prompt, context, system, images, output = "advice" }) {
   const [model, imageUrls] = await Promise.all([resolveModel(), prepareImages(images)]);
   const messages = [];
-  const fullSystem = [SYSTEM_PROMPT, system].filter(Boolean).join("\n\nInstructions from the agent for this task:\n");
+  const base = [SYSTEM_PROMPT, formatInstructions(output)].filter(Boolean).join("\n\n");
+  const fullSystem = [base, system].filter(Boolean).join("\n\nInstructions from the agent for this task:\n");
   if (fullSystem) messages.push({ role: "system", content: fullSystem });
   const text = context ? `${prompt}\n\n<context>\n${context}\n</context>` : prompt;
   messages.push({
@@ -122,7 +123,7 @@ async function askFable({ prompt, context, system, images }) {
   const served = out.model || model;
   const u = out.usage || {};
   console.log(
-    `ask_fable ok requested=${model} served=${served} ${Date.now() - start}ms` +
+    `ask_fable ok output=${output} requested=${model} served=${served} ${Date.now() - start}ms` +
       ` images=${imageUrls.length} in=${u.prompt_tokens ?? "?"} out=${u.completion_tokens ?? "?"} finish=${choice.finish_reason}`,
   );
   const cut = choice.finish_reason === "length" ? `\n\n[Fable reached its ${MAX_TOKENS}-token answer limit and stopped here. To get the rest, call ask_fable again with this text in context and ask it to continue exactly where it stopped.]` : "";
@@ -233,7 +234,16 @@ function buildServer() {
           .max(MAX_CONTEXT_CHARS)
           .optional()
           .describe("Material for the task: design data, code, tokens, copy."),
-        system: z.string().optional().describe("Optional extra instructions for this task (role, style, output format). Added after the server's defaults, which already ask Fable for short, buildable answers and no drawing."),
+        system: z.string().optional().describe("Optional extra instructions for this task (role, style, output format). Added after the server's defaults and the output format's rules."),
+        output: z
+          .enum(OUTPUT_NAMES)
+          .default("advice")
+          .describe(
+            "What Fable returns. " +
+              OUTPUT_NAMES.map((n) => `${n}: ${OUTPUT_FORMATS[n].label}`).join("; ") +
+              ". Code formats come back as complete files in Figma's own stack: use them as-is " +
+              "(run plugin scripts directly in the file; add make/component files unchanged).",
+          ),
         images: z
           .array(z.string())
           .max(MAX_IMAGES)
